@@ -34,6 +34,7 @@ This repository holds the method, the generator and scorer of AltiBench, and one
 - [Data](#data)
 - [Reproducing the results](#reproducing-the-results)
 - [Rebuilding AltiBench](#rebuilding-altibench)
+- [Baselines](#baselines)
 - [Citation](#citation)
 - [License](#license)
 - [Acknowledgements](#acknowledgements)
@@ -175,6 +176,56 @@ scripts/build_altibench_fr.sh
 
 The Swiss build needs the swissTLM3D layers (`altibench/ch/download_tlm.sh`, then `python -m altibench.ch.extract_tlm`);
 the French class mapping is in [altibench/fr/CLASS_MAP.md](altibench/fr/CLASS_MAP.md).
+
+## Baselines
+
+This branch adds the fine-tuned baselines of the paper in `baselines/finetune/`: Qwen2.5-VL-7B-Instruct fine-tuned with
+LoRA, once on the Geo3DVQA training questions (the recipe of Geo3DVQA) and once on the AltiBench-CH training split with
+the same settings. It contains the data preparation, the LLaMA-Factory configs (`baselines/finetune/configs/`), the
+training launcher and the evaluation runners, which print the reported numbers at the end.
+
+### Installation
+
+| Environment | Runs | Versions |
+|---|---|---|
+| training, Python 3.10 | LLaMA-Factory LoRA training and merging | LLaMA-Factory 0.9.3, torch 2.6.0 (CUDA 12.4), transformers 4.52.4, peft 0.15.2 (`baselines/finetune/requirements-train.txt`) |
+| evaluation, Python 3.10 | the merged models with vLLM | vLLM 0.7.3, transformers 4.49.0, torch 2.5.1 (`baselines/finetune/requirements-eval.txt`) |
+| main (`heightprog`) | data preparation, scoring | as above |
+
+```bash
+python3.10 -m venv ft && ft/bin/pip install -r baselines/finetune/requirements-train.txt
+python3.10 -m venv ft-eval && ft-eval/bin/pip install -r baselines/finetune/requirements-eval.txt
+huggingface-cli download Qwen/Qwen2.5-VL-7B-Instruct --local-dir weights/Qwen2.5-VL-7B-Instruct
+huggingface-cli download mt129/Geo3DVQA svf_large_answers_train_ft_factory.json \
+  free_qas_train_1000q_gpt_4_1_mini_factory.json --repo-type dataset --local-dir data/geo3dvqa/qas
+cd data/altibench && mkdir -p rasters/train_ch && tar -xzf data/train_ch.tar.gz -C rasters/train_ch && cd -
+export HEIGHTPROG_FT_ENV=$PWD/ft HEIGHTPROG_VLM_PYTHON=$PWD/ft-eval/bin/python
+export FT_BASE_MODEL=$PWD/weights/Qwen2.5-VL-7B-Instruct
+```
+
+### Reproducing the baselines
+
+```bash
+baselines/finetune/prepare.sh geo3dvqa && baselines/finetune/train.sh geo3dvqa
+baselines/finetune/run_finetuned_geo3dvqa.sh
+baselines/finetune/prepare.sh altibench && baselines/finetune/train.sh altibench
+baselines/finetune/run_finetuned_altibench.sh
+```
+
+The two adapters of the reported runs are on Hugging Face
+([Avalon-S/HeightProg-finetuned-baselines](https://huggingface.co/Avalon-S/HeightProg-finetuned-baselines)). To
+evaluate them without training, run `baselines/finetune/download_adapters.sh` and then the two evaluation runners.
+
+Training uses two GPUs (effective batch 8). Each evaluation runner merges the adapter, evaluates with the image-only
+prompt of the other VLMs and with the training format, and prints both; the reported numbers are those of the
+training format.
+
+| Model | AltiBench | Geo3DVQA | Runner |
+|---|---|---|---|
+| Qwen2.5-VL-7B fine-tuned on Geo3DVQA | 27.5 / 28.1 / 27.8 | 55.6 | `baselines/finetune/run_finetuned_geo3dvqa.sh` |
+| Qwen2.5-VL-7B fine-tuned on AltiBench-CH | 41.7 / 41.0 / 41.3 | | `baselines/finetune/run_finetuned_altibench.sh` |
+
+AltiBench columns are CH / FR / pooled; Geo3DVQA is the full test set with the official scorer.
 
 ## Citation
 

@@ -30,6 +30,7 @@ HeightProg 不经训练回答航拍影像的米制三维问题。两个冻结的
 - [数据](#数据)
 - [复现结果](#复现结果)
 - [重建 AltiBench](#重建-altibench)
+- [基线](#基线)
 - [引用](#引用)
 - [许可](#许可)
 - [致谢](#致谢)
@@ -164,6 +165,50 @@ scripts/build_altibench_fr.sh
 ```
 
 瑞士部分需要 swissTLM3D 图层（先运行 `altibench/ch/download_tlm.sh`，再运行 `python -m altibench.ch.extract_tlm`）；法国的类别对应见 [altibench/fr/CLASS_MAP.md](altibench/fr/CLASS_MAP.md)。
+
+## 基线
+
+本分支在 `baselines/finetune/` 中加入论文的微调基线：用 LoRA 微调的 Qwen2.5-VL-7B-Instruct，一个在 Geo3DVQA 训练题上训练（Geo3DVQA 的方案），一个用相同设置在 AltiBench-CH 训练集上训练。包含数据准备、LLaMA-Factory 配置（`baselines/finetune/configs/`）、训练启动脚本与评测脚本，评测脚本最后打印论文中的数字。
+
+### 安装
+
+| 环境 | 运行 | 版本 |
+|---|---|---|
+| 训练，Python 3.10 | LLaMA-Factory 的 LoRA 训练与合并 | LLaMA-Factory 0.9.3、torch 2.6.0（CUDA 12.4）、transformers 4.52.4、peft 0.15.2（`baselines/finetune/requirements-train.txt`） |
+| 评测，Python 3.10 | 用 vLLM 运行合并后的模型 | vLLM 0.7.3、transformers 4.49.0、torch 2.5.1（`baselines/finetune/requirements-eval.txt`） |
+| 主环境（`heightprog`） | 数据准备、评分 | 同上 |
+
+```bash
+python3.10 -m venv ft && ft/bin/pip install -r baselines/finetune/requirements-train.txt
+python3.10 -m venv ft-eval && ft-eval/bin/pip install -r baselines/finetune/requirements-eval.txt
+huggingface-cli download Qwen/Qwen2.5-VL-7B-Instruct --local-dir weights/Qwen2.5-VL-7B-Instruct
+huggingface-cli download mt129/Geo3DVQA svf_large_answers_train_ft_factory.json \
+  free_qas_train_1000q_gpt_4_1_mini_factory.json --repo-type dataset --local-dir data/geo3dvqa/qas
+cd data/altibench && mkdir -p rasters/train_ch && tar -xzf data/train_ch.tar.gz -C rasters/train_ch && cd -
+export HEIGHTPROG_FT_ENV=$PWD/ft HEIGHTPROG_VLM_PYTHON=$PWD/ft-eval/bin/python
+export FT_BASE_MODEL=$PWD/weights/Qwen2.5-VL-7B-Instruct
+```
+
+### 复现基线
+
+```bash
+baselines/finetune/prepare.sh geo3dvqa && baselines/finetune/train.sh geo3dvqa
+baselines/finetune/run_finetuned_geo3dvqa.sh
+baselines/finetune/prepare.sh altibench && baselines/finetune/train.sh altibench
+baselines/finetune/run_finetuned_altibench.sh
+```
+
+论文所用的两个适配器放在 Hugging Face
+（[Avalon-S/HeightProg-finetuned-baselines](https://huggingface.co/Avalon-S/HeightProg-finetuned-baselines)）。不训练、直接评测它们：先运行 `baselines/finetune/download_adapters.sh`，再运行两个评测脚本。
+
+训练使用两张 GPU（有效批大小 8）。每个评测脚本先合并适配器，再分别用其他 VLM 的只看图提示与训练格式评测并都打印出来；论文报告的是训练格式的数字。
+
+| 模型 | AltiBench | Geo3DVQA | 运行脚本 |
+|---|---|---|---|
+| 在 Geo3DVQA 上微调的 Qwen2.5-VL-7B | 27.5 / 28.1 / 27.8 | 55.6 | `baselines/finetune/run_finetuned_geo3dvqa.sh` |
+| 在 AltiBench-CH 上微调的 Qwen2.5-VL-7B | 41.7 / 41.0 / 41.3 | | `baselines/finetune/run_finetuned_altibench.sh` |
+
+AltiBench 一列依次为 CH / FR / 合并；Geo3DVQA 为完整测试集，使用官方评分器。
 
 ## 引用
 
