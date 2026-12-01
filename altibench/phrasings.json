@@ -1,0 +1,93 @@
+{
+ "mean_building_height": [
+  "Calculate the mean height of the buildings contained in the specified {region}?",
+  "Determine the average height above ground level for the structures in the delineated {region}?",
+  "Estimate the average height of the structures found within the defined {region}?"
+ ],
+ "tallest_building": [
+  "How high is the tallest structure within the outlined {region}?",
+  "What is the height of the tallest building found in the specified {region}?",
+  "Specify the height of the tallest building identified in the outlined {region}?"
+ ],
+ "mean_tree_height": [
+  "What is the approximate average height of trees within the outlined {region}?",
+  "Calculate the mean height of the trees contained in the specified {region}?",
+  "Estimate the average height of tree canopies inside the marked {region}?",
+  "Determine the average tree height in the demarcated {region}?",
+  "What is the general average height of the tree population within the {region}?"
+ ],
+ "tree_cover": [
+  "What percentage of {region} is covered by tree canopy?",
+  "What is the percentage of {region} that is covered by tree canopy?",
+  "What proportion of the outlined {region} is occupied by tree canopy?",
+  "Can you determine what percentage of {region} is covered by tree foliage?"
+ ],
+ "building_cover": [
+  "What percentage of the {region} is composed of buildings?",
+  "How much of the {region} is building-covered?",
+  "What portion of the {region} is taken up by buildings?",
+  "To what extent is the {region} covered by buildings?",
+  "What percentage of the {region} consists of built structures?"
+ ],
+ "most_built_up_region": [
+  "Which region has the highest percentage of its space occupied by buildings?",
+  "Of the listed rectangular zones, which one has the largest portion covered by structures?",
+  "Which rectangle below is most extensively built up, in terms of area?"
+ ],
+ "building_count": [
+  "How many distinct buildings are located within the outlined {region}?",
+  "Determine the quantity of individual buildings found inside the specified {region}?",
+  "Enumerate the total number of separate buildings within the bordered {region}?",
+  "How many unique buildings exist within the demarcated {region}?",
+  "Identify the count of individual structures present in the outlined {region}?"
+ ],
+ "largest_building_volume": [
+  "Identify the area that encompasses the greatest volume of constructed edifices from the list provided.",
+  "Out of these regions, which one is noted for the greatest bulk of constructed buildings?"
+ ],
+ "svf_at_point": [
+  "What proportion of the sky hemisphere is visible at the point {point}?",
+  "How much of the sky is visible from the point {point}?",
+  "What is the sky view factor at the specific location {point}?"
+ ],
+ "most_open_sky": [
+  "Which among the given regions is characterized by the highest average sky view factor?",
+  "Identify the region with the most extensive open view of the sky.",
+  "Determine the region that displays the greatest extent of sky visibility.",
+  "Find the area with the most unobstructed view of the sky."
+ ],
+ "best_solar_roof": [
+  "Which building in the given set is best suited for solar panel installation due to the least obstruction on its roof?",
+  "Identify the building at the listed coordinates with the most unobstructed rooftop for solar panel placement.",
+  "Which of the buildings identified below has the most clear and unimpeded rooftop for solar panel installation?",
+  "From the provided list of buildings, which one exhibits the least amount of roof obstruction for potential solar panel installation?"
+ ],
+ "lowest_ground": [
+  "Which among the given regions has the minimal average ground elevation?",
+  "Of the listed rectangular areas, which one possesses the lowest average elevation?",
+  "Which rectangular area is identified as having the least average ground elevation from the photograph?",
+  "Among the provided rectangles, which one exhibits the smallest average ground elevation?",
+  "Which of the following regions is known to have the lowest average ground elevation?"
+ ],
+ "order_by_slope": [
+  "Rank the listed regions from the most sloped to the least sloped terrain.",
+  "Order the given regions from steepest to flattest slope.",
+  "Arrange the described areas from the sharpest gradient to the gentlest terrain.",
+  "Order the following areas from the most tilted to the least tilted.",
+  "Classify the regions from the most inclined to the least inclined."
+ ],
+ "ground_elevation": [
+  "What is the average elevation above sea level of the ground within the {region}?",
+  "Determine the average elevation above sea level of the {region}’s bare ground.",
+  "Calculate the average elevation above sea level for the {region}’s ground surface.",
+  "What is the mean elevation above sea level for the {region}’s bare terrain?",
+  "What is the average height above sea level for the {region}’s ground?"
+ ],
+ "line_of_sight": [
+  "Can someone standing at point {point_a} observe a person standing at point {point_b} without obstruction?",
+  "Is there a clear line of sight from {point_a} to {point_b} for an observer?",
+  "Can the individual located at {point_a} visually ascertain the presence of a person at {point_b}?",
+  "Is there an uninterrupted view from {point_a} to {point_b} for someone standing there?",
+  "Does an individual at {point_a} have a direct view of the person at {point_b} without any obstructions?"
+ ]
+}

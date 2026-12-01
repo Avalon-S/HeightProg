@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>HeightProg</title>
+  <meta name="description" content="Vision-language models cannot read height off an aerial image. HeightProg measures height with a frozen monocular sensor and computes the answer in a typed program, without training." />
+  <meta property="og:title" content="HeightProg: Typed Programs over Frozen Sensors for Metric 3D Question Answering on Aerial Images" />
+  <meta name="theme-color" content="#f2efe8" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0c0c0e" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' fill='%230c0c0e'/%3E%3Cpath d='M9 5h28l-6 30H3z' fill='%23ff3344'/%3E%3Cpath d='M9 31h5v-9H9zM16 31h5V15h-5zM23 31h5V9h-5z' fill='%23f4f1ea'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Abril+Fatface&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="static/css/style.css" />
+  <script>try {
+  var t = localStorage.getItem("heightprog-theme");
+  document.documentElement.setAttribute("data-theme", t === "light" ? "light" : "dark");
+} catch (e) {
+  document.documentElement.setAttribute("data-theme", "dark");
+}</script>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="emblem" viewBox="0 0 40 40">
+    <path d="M9 5h28l-6 30H3z" fill="var(--gold)" />
+    <path d="M9 31h5v-9H9zM16 31h5V15h-5zM23 31h5V9h-5z" fill="var(--paper)" />
+  </symbol>
+</svg>
+
+<canvas id="fxIntro" class="fx-intro" aria-hidden="true"></canvas>
+<div class="wipe" id="wipe" aria-hidden="true"><i class="w1"></i><i class="w2"></i></div>
+<div class="menu" id="menu" role="dialog" aria-modal="true" aria-label="Chapters" hidden>
+  <i class="m-k" aria-hidden="true"></i><i class="m-r" aria-hidden="true"><i class="tone"></i></i>
+  <nav class="m-list" aria-label="Chapters">
+    <a href="#finding" style="--i:0"><b>01</b>Results</a>
+    <a href="#method" style="--i:1"><b>02</b>Method</a>
+    <a href="#analysis" style="--i:2"><b>03</b>Analysis</a>
+    <a href="#street" style="--i:3"><b>04</b>Street level</a>
+    <a href="#bench" style="--i:4"><b>05</b>Benchmark</a>
+    <a href="#overview" style="--i:5"><b>06</b>Overview</a>
+    <a href="#limits" style="--i:6"><b>07</b>Limits</a>
+  </nav>
+  <p class="m-hint" aria-hidden="true">Keys 1&ndash;7 jump to a chapter &middot; Esc closes</p>
+</div>
+<div class="progress" aria-hidden="true"><span id="progressBar"></span></div>
+
+<a class="skip" href="#finding">Skip to content</a>
+
+<nav class="nav" aria-label="Sections">
+  <div class="container">
+    <a class="brand" href="#top"><svg class="brand-mark" aria-hidden="true"><use href="#emblem" /></svg><span class="brand-word">HEIGHT<b>PROG</b></span></a>
+    <div class="nav-right">
+      <button type="button" class="menu-btn" id="menuBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="menu"><span class="hud" id="navHud"><b id="hudNo"></b><span id="hudName"></span></span><span class="mb"><span class="lo">Menu</span><span class="lc">Close &times;</span></span></button>
+      <button type="button" class="theme-toggle" id="themeToggle" aria-label="Switch theme">
+        <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"><circle cx="12" cy="12" r="4.2" /><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" /></g></svg>
+        <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.6A8.4 8.4 0 0 1 9.4 4 8.4 8.4 0 1 0 20 14.6Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="miter" /></svg>
+      </button>
+    </div>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="container">
+    <div class="hero-grid">
+      <div class="hero-id">
+        <span class="eyebrow"><span>Aerial images</span><span>3D questions</span><span>Training-free</span></span>
+        <h1 class="title" id="heroTitle" title="Play the opening again" aria-label="HeightProg"><span class="h" aria-hidden="true"><i class="w f1" style="--i:0;--r:-5deg">H</i><i class="k f3" style="--i:1;--r:4deg;--s:.82">e</i><i class="w f2" style="--i:2;--r:-2deg;--s:.9">i</i><i class="k f4" style="--i:3;--r:6deg;--s:.86">g</i><i class="w f3" style="--i:4;--r:-6deg">h</i><i class="k f1" style="--i:5;--r:3deg;--s:.92">t</i></span><span class="p" aria-hidden="true"><i class="r f1" style="--i:6;--r:-4deg;--s:1.08">P</i><i class="w f2" style="--i:7;--r:5deg;--s:.84">r</i><i class="r f3" style="--i:8;--r:-3deg;--s:.9">o</i><i class="k f1" style="--i:9;--r:7deg">g</i></span></h1>
+        <p class="subtitle"><span>Typed Programs over Frozen Sensors for Metric 3D Question Answering on Aerial Images</span></p>
+        <p class="authors"><span><a href="https://avalon-s.github.io/" target="_blank" rel="noopener">Yuhang Jiang</a><sup>1</sup></span><span>Guohui Deng<sup>1</sup></span><span>Zhongwen Hu<sup>2</sup></span><span>Nan Wang<sup>3</sup></span><span>Jian Ma<sup>1</sup></span></p>
+        <p class="affil"><span><sup>1</sup>Anhui University</span><span><sup>2</sup>Shenzhen University</span><span><sup>3</sup>Anhui Normal University</span></p>
+      </div>
+      <div class="hero-side">
+        <div class="hero-slab" aria-hidden="true"><i class="tone"></i></div>
+        <div class="notice-wrap"><div class="notice">
+          <i class="tape" aria-hidden="true"></i>
+          <p class="tldr">Vision-language models <span class="cut">cannot read height</span> off an aerial image. HeightProg
+            <span class="cut">measures it</span> with frozen sensors and computes the answer in a typed program:
+            <span class="cut hot">74.6%</span> on Geo3DVQA <span class="cut">without any training</span>, above the best fine-tuned model.</p>
+          <span class="sign"><svg aria-hidden="true"><use href="#emblem" /></svg>HeightProg</span>
+        </div></div>
+        <div class="btns">
+          <a class="btn" href="https://arxiv.org/abs/2611.38730" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v2H4zm0 7h16v2H4zm0 7h10v2H4z" /></svg>Paper</a>
+          <a class="btn" href="https://huggingface.co/datasets/Avalon-S/AltiBench" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v3H4zm0 5h16v3H4zm0 5h16v3H4z" /></svg>AltiBench</a>
+          <a class="btn" href="https://github.com/Avalon-S/HeightProg" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7 3 12l5 5 1.4-1.4L5.8 12l3.6-3.6zm8 0-1.4 1.4 3.6 3.6-3.6 3.6L16 17l5-5z" /></svg>Code</a>
+          <a class="btn btn-primary" href="#bibtex"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6V2zm8 1.5V8h4.5L14 3.5zM8 12h8v1.6H8zm0 3.5h8v1.6H8z" /></svg>BibTeX</a>
+        </div>
+      </div>
+    </div>
+
+    <figure class="twin-stage" aria-label="A real aerial strip and its measured heights">
+      <div class="twin-back" aria-hidden="true"></div>
+      <div class="twin-frame">
+        <canvas id="twinLens" data-photo="static/img/twin_rgb.webp" aria-label="An aerial photograph of a Grenoble neighbourhood. Inside a ring the photograph is lifted to its LiDAR heights and the tallest and lowest buildings in the ring are labelled in metres."></canvas>
+        <div class="twin-ctl">
+          <button type="button" id="twinSmaller" aria-label="Smaller lens">&minus;</button>
+          <span class="twin-size" id="twinSize">lens</span>
+          <button type="button" id="twinLarger" aria-label="Larger lens">+</button>
+          <button type="button" class="twin-ask" id="twinAsk" hidden>Release</button>
+        </div>
+      </div>
+      <div class="twin-hud" id="twinHud">
+        <div class="twin-qs" role="group" aria-label="Questions for the view in the lens"></div>
+        <p class="twin-q" id="twinQ" aria-live="polite">Inside the lens every 2 m cell rises to its height above ground.</p>
+        <code class="twin-prog" id="twinProg"></code>
+        <p class="twin-a" id="twinA" aria-live="polite"></p>
+      </div>
+      <figcaption>Move the lens; &minus; and + resize it. Pick a question, or click the map, to run its program on the layers.
+        <span class="src">A real AltiBench development tile (Grenoble); heights from airborne LiDAR.</span></figcaption>
+    </figure>
+  </div>
+</header>
+
+<div class="stats" id="stats">
+  <div class="container">
+    <div class="stat"><div class="v"><span data-count="74.55" data-dec="1">0</span><small>%</small></div><div class="k">on Geo3DVQA without training, 18 points above GPT-6.1 Terra on the image</div></div>
+    <div class="stat"><div class="v"><span data-count="72.55" data-dec="1">0</span><small>%</small></div><div class="k">on AltiBench without training, 10 points above every image-only model</div></div>
+    <div class="stat"><div class="v">&minus;<span data-count="16.4" data-dec="1">0</span><small> pts</small></div><div class="k">when the same writer composes the same functions in free Python</div></div>
+    <div class="stat"><div class="v"><span data-count="2889" data-dec="0">0</span></div><div class="k">questions in AltiBench, answered by airborne LiDAR in 12 Swiss and French areas</div></div>
+  </div>
+</div>
+
+<section id="finding">
+  <div class="container chap">
+    <aside class="chap-side"><span class="chap-no">01</span><span class="kicker">Results</span></aside>
+    <div class="chap-main reveal">
+      <h2 class="claim">Models fail at measuring, not at reasoning</h2>
+      <p class="lead">Shown only the image, ten open-weight vision-language models answer 28% to 45% of the AltiBench questions,
+        near the 33% of always giving the most common answer; the frontier models reach 60% and 62%. Handed our
+        measurements, GPT-6.1 Terra reaches 74.2%, 1.7 points above HeightProg's 72.6% with a 4B writer.</p>
+      <div class="tabs" role="tablist" id="findingTabs">
+        <button type="button" role="tab" data-k="all" aria-selected="true">AltiBench</button>
+        <button type="button" role="tab" data-k="types" aria-selected="false">AltiBench by type</button>
+        <button type="button" role="tab" data-k="g3d" aria-selected="false">Geo3DVQA</button>
+      </div>
+      <div data-panel="all">
+        <div class="legend"><span><i style="background:var(--gold)"></i>Ours</span><span><i style="background:var(--smoke)"></i>Baselines</span></div>
+        <div class="card"><div class="chart" id="findingChart"></div></div>
+        <p class="note">AltiBench test sets, Switzerland and France pooled, 2,889 questions. Whiskers: 95% intervals over tiles.</p>
+      </div>
+      <div data-panel="types" hidden>
+        <p class="sublead">Given the same measurements, GPT-6.1 Terra ties or nearly ties HeightProg on most types. Its lead comes
+          from mean tree height and slope order, where the sensor returns 73% of the reference tree height at the median and
+          the 30 m ground is coarse.</p>
+        <div class="legend"><span><i style="background:var(--gold)"></i>HeightProg (ours)</span><span><i style="background:var(--smoke)"></i>GPT-6.1 Terra with the same measurements</span><span><i style="background:var(--tank)"></i>Needs the ground</span></div>
+        <div class="card" style="overflow-x:auto"><table class="types" id="typesTable"></table></div>
+      </div>
+      <div data-panel="g3d" hidden>
+        <p class="sublead">Without training, HeightProg answers 74.6% of Geo3DVQA, 18 points above GPT-6.1 Terra on the image and
+          19 above the fine-tuned model reproduced on its 100K training questions.</p>
+        <div class="legend"><span><i style="background:var(--gold)"></i>Ours</span><span><i style="background:var(--smoke)"></i>Baselines</span></div>
+        <div class="card"><div class="chart" id="g3dChart"></div></div>
+        <p class="note">Geo3DVQA test set, 10,232 questions, official scorer. Published rows as reported by the Geo3DVQA authors.</p>
+        <details class="fold">
+          <summary>Per category</summary>
+          <div class="card fold-body" style="overflow-x:auto"><table class="types lb" id="g3dTable"></table>
+            <p class="note">Bold: best per category, excluding the constant. Land use and land-cover type fall back to a training constant.</p></div>
+        </details>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="method" class="alt">
+  <div class="container chap">
+    <aside class="chap-side"><span class="chap-no">02</span><span class="kicker">Method</span></aside>
+    <div class="chap-main reveal">
+      <h2 class="claim">Measure first, then reason in code</h2>
+      <p class="lead">A frozen monocular estimator turns the image into metric layers, and a global 30 m elevation model adds the
+        ground. A text-only language model writes one typed GeoDSL program from the question alone; a checker rejects
+        ill-typed programs, and a deterministic executor computes the answer.</p>
+      <div class="console" id="console">
+        <div class="mstrip">
+          <button type="button" class="mnav prev" id="mPrev" aria-label="Earlier questions" hidden>&lsaquo;</button>
+          <div class="missions" id="missions" role="tablist" aria-label="Example questions"></div>
+          <button type="button" class="mnav next" id="mNext" aria-label="More questions">&rsaquo;</button>
+        </div>
+        <div class="stages" id="stages">
+          <div class="stage" data-k="img"><span class="sn">01</span><b class="st">Image</b><div class="sb"><img id="cImg" alt="The aerial tile of the selected question" width="320" height="320" /></div><p class="sd">one aerial photo, 1 m per pixel</p></div>
+          <div class="stage" data-k="sen"><span class="sn">02</span><b class="st">Sensors</b><div class="sb" id="cSen"></div><p class="sd">frozen, read the photo once</p></div>
+          <div class="stage" data-k="wri"><span class="sn">03</span><b class="st">Writer</b><div class="sb" id="cWri"></div><p class="sd">Qwen3-4B, the question text only</p></div>
+          <div class="stage" data-k="chk"><span class="sn">04</span><b class="st">Checker</b><div class="sb" id="cChk"></div><p class="sd">types and height degrees</p></div>
+          <div class="stage" data-k="exe"><span class="sn">05</span><b class="st">Executor</b><div class="sb" id="cExe"></div><p class="sd">runs the program on the layers</p></div>
+        </div>
+        <div class="clog">
+          <div class="cl"><span class="ct">Question</span><span id="cQ"></span></div>
+          <div class="cl"><span class="ct">Program</span><code id="cP"></code></div>
+          <button type="button" class="run" id="cRun">Run again</button>
+        </div>
+      </div>
+      <p class="note">Real development questions, one per type: 14 of the 15 types (mean tree height is in the gallery). Reference answers come from LiDAR; ours from the predicted layers.</p>
+
+      <h3 class="sub-claim" id="bottles">Each layer and function holds one measured quantity</h3>
+      <p class="sublead">Cyan layers come from the height sensor, violet from the ground, grey from the image. Pick one.</p>
+      <div class="rack-group">Layers</div>
+      <div class="rack" id="rackLayers"></div>
+      <div class="rack-group">Functions</div>
+      <div class="rack" id="rackFuncs"></div>
+      <div class="card bottle-info" id="bottleInfo" aria-live="polite"><h4>mean</h4><p>Pick one.</p></div>
+
+      <h3 class="sub-claim" id="sky">One layer at work: the sky a wall hides</h3>
+      <p class="sublead">The sky view factor depends on how tall the walls around a point are and how far away they stand,
+        which the photograph does not show. Raise the wall.</p>
+      <figure class="sky-stage" aria-label="How much sky a wall hides">
+        <div class="frame"><canvas id="skyCanvas" aria-label="Cross-section of a street: an observer, one or two walls and the sky dome above"></canvas></div>
+        <div class="card trim">
+          <span class="lbl">The wall rises</span>
+          <div class="slider-row"><input type="range" id="wallH" min="0" max="60" step="1" value="18" aria-label="Wall height in metres" /><output id="wallHOut">18 m</output></div>
+          <span class="lbl">Distance to it</span>
+          <div class="slider-row"><input type="range" id="wallD" min="4" max="60" step="1" value="12" aria-label="Distance to the wall in metres" /><output id="wallDOut">12 m</output></div>
+          <div class="seg" role="group" aria-label="Street shape">
+            <button type="button" id="oneWall" aria-pressed="true">One wall</button>
+            <button type="button" id="twoWalls" aria-pressed="false">A street canyon</button>
+          </div>
+          <div class="readout"><span class="big" id="svfOut">0.00</span><span class="unit">sky view factor<br />share of the sky dome left open</span></div>
+          <div class="prog-chip" id="skyProg"><b>value</b>(<b>at</b>(SVF, o), step=0.1)</div>
+
+        </div>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section id="analysis">
+  <div class="container chap">
+    <aside class="chap-side"><span class="chap-no">03</span><span class="kicker">Analysis</span></aside>
+    <div class="chap-main reveal">
+      <h2 class="claim">Comparisons survive a biased sensor; absolute values do not</h2>
+      <p class="lead">The estimator's error is mostly a scene-wide stretch and shift, <span class="hand">&#293; = a&middot;h + b</span>.
+        A comparison sees the same distortion in every option and survives; a number absorbs all of it. Drag the sliders.</p>
+      <div class="law-grid">
+        <div class="card law-plot" id="lawPlot"><svg id="lawSvg" viewBox="0 0 640 360" role="img" aria-label="Three regions, their true heights and their predicted heights under the chosen stretch and shift"></svg></div>
+        <div class="card">
+          <span class="lbl">Stretch a</span>
+          <div class="slider-row"><input type="range" id="lawA" min="0.3" max="1.7" step="0.05" value="0.55" aria-label="Scale factor" /><output id="lawAOut">0.55</output></div>
+          <span class="lbl">Shift b</span>
+          <div class="slider-row"><input type="range" id="lawB" min="-8" max="8" step="0.5" value="0" aria-label="Offset in metres" /><output id="lawBOut">0 m</output></div>
+          <div class="verdict" id="lawVerdict"></div>
+          <p class="hint">Grey band: the benchmark's tolerance, max(2 m, 20%).</p>
+          <div class="callout"><b>Across four height estimators</b>, the 113 scale-invariant answers that read heights vary by at most
+            7 points, against 20 to 21 for unmarked answers.</div>
+        </div>
+      </div>
+
+      <h3 class="sub-claim">The degrees also catch wrong programs</h3>
+      <p class="sublead">Every term gets a degree in height: masks 0, object heights 1, ground and sky view none. A pick needs
+        a defined degree and a value degree 0, so an answer in metres with degree 0 cannot have read a height.</p>
+      <div class="dcards" id="dcards"></div>
+
+      <div id="hazard">
+        <div class="hazard-stripe" aria-hidden="true"></div>
+        <h3 class="sub-claim">More freedom, less control</h3>
+        <p class="sublead">Let the same writer compose the same functions as a VisProg-style step list or in ViperGPT-style free
+          Python, and accuracy drops by 13 to 16 points on AltiBench and by 3 to 36 on Geo3DVQA: the programs compute the
+          wrong quantity or return malformed answers, which types would have stopped. At street level, where most questions
+          need one call, the drop is under two points. Free Python needs a large writer and typed programs do not: with
+          DeepSeek-V4.1-Flash writing all three forms, the two are level at 75%, and our 4B writer costs free Python 19
+          points and typed programs 2.</p>
+        <div class="card"><div class="chart" id="hazardChart"></div></div>
+        <p class="note">Test sets, Geo3DVQA on its ten program categories. Paired differences against HeightProg; whiskers: 95% intervals.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="street" class="alt">
+  <div class="container chap">
+    <aside class="chap-side"><span class="chap-no">04</span><span class="kicker">Street level</span></aside>
+    <div class="chap-main reveal">
+      <h2 class="claim">The same split holds at street level</h2>
+      <p class="lead">Swap the height sensor for a monocular depth model and the aerial functions for ten scene functions, keep the
+        writer, and ask SpatialRGPT-Bench's questions. HeightProg answers 82.0%, 14.0 points above GPT-6.1 Terra on the image
+        alone; given the same depth measurements, GPT-6.1 Terra reaches 82.2%.</p>
+      <div class="legend"><span><i style="background:var(--gold)"></i>Ours</span><span><i style="background:var(--smoke)"></i>Baselines</span></div>
+      <div class="card"><div class="chart" id="streetChart"></div></div>
+      <p class="note">SpatialRGPT-Bench, our test split of 1,018 questions. Whiskers: 95% intervals over images.</p>
+      <div class="two" style="margin-top:22px">
+        <div class="card"><span class="lbl">The law, again</span><p class="card-text">Size has degree 3 in the depth scale and every
+          other scene function degree 1. The scale check marks <b>565</b> test answers, all of which read the depth.</p></div>
+        <div class="card"><span class="lbl">Without training</span><p class="card-text">Models trained for spatial questions stay
+          ahead on comparisons and object sizes. Without any training, the program leads on all three distances.</p></div>
+      </div>
+      <details class="fold">
+        <summary>Full table</summary>
+        <div class="card fold-body" style="overflow-x:auto"><table class="types lb" id="streetFull"></table></div>
+      </details>
+      <details class="fold">
+        <summary>Per question type</summary>
+        <div class="card fold-body" style="overflow-x:auto"><div id="streetTable"></div></div>
+      </details>
+      <p class="note"><sup>†</sup> As published, on all 1,406 questions with a GPT-4 judge; indicative, not a paired comparison.</p>
+    </div>
+  </div>
+</section>
+
+<section id="bench">
+  <div class="container chap">
+    <aside class="chap-side"><span class="chap-no">05</span><span class="kicker">Benchmark</span></aside>
+    <div class="chap-main reveal">
+      <h2 class="claim">AltiBench: answers computed from LiDAR, not written by hand</h2>
+      <p class="lead">2,889 test questions of 15 types on 120 one-kilometre tiles in six Swiss and six French areas, from city
+        centres to Alpine valleys, computed from airborne LiDAR and national topographic maps.</p>
+      <div class="two">
+        <div class="card swiss"><span class="lbl">The six Swiss areas, 245 m to 2,425 m above sea level</span><svg id="swissMap" viewBox="0 0 100 62" role="img" aria-label="Mean, lowest and highest ground elevation of the test tiles in each area, with question counts"></svg></div>
+        <div class="card qcard" id="qcard"></div>
+      </div>
+
+      <div class="gallery-head">
+        <div>
+          <span class="lbl">Examples</span>
+          <h3 class="gallery-title">Fifteen question types, one example each</h3>
+          <p class="sublead" style="margin:4px 0 0">Drawn at random, not picked by outcome. <span id="galleryHint">Hover for the reference layer; click to enlarge.</span></p>
+        </div>
+        <div class="tabs" id="galleryTabs" role="tablist"></div>
+      </div>
+      <div class="gallery" id="gallery"></div>
+      <div class="more-row"><button type="button" class="more" id="galleryMore">Show all fifteen</button></div>
+    </div>
+  </div>
+</section>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Example" hidden>
+  <button type="button" class="lb-close" id="lbClose" aria-label="Close the example">Close &times;</button>
+  <div class="lb-inner card">
+    <div class="lb-imgs"><figure><img id="lbRgb" alt="" /><figcaption>Aerial image</figcaption></figure>
+      <figure><img id="lbLayer" alt="" /><figcaption id="lbLayerCap"></figcaption></figure></div>
+    <div class="lb-text" id="lbText"></div>
+  </div>
+</div>
+
+<section id="overview" class="alt">
+  <div class="container chap">
+    <aside class="chap-side"><span class="chap-no">06</span><span class="kicker">Overview</span></aside>
+    <div class="chap-main reveal">
+      <h2 class="claim">Every question type, side by side</h2>
+      <p class="lead">One column per question type of the three benchmarks, filled to the test accuracy.
+        <b class="cap-r">Cyan</b> caps read only the estimated height or depth; <b class="cap-b">violet</b> caps also read the
+        elevation model.</p>
+      <div class="card overview" id="overviewCard">
+        <div class="overview-top">
+          <div class="lever" id="overviewLever" role="group" aria-label="Which types to show">
+            <button type="button" data-side="one" aria-pressed="false"><b>Image only</b><small>height or depth alone</small></button>
+            <button type="button" data-side="rev" aria-pressed="false"><b>With ground</b><small>reads the elevation model</small></button>
+            <button type="button" data-side="all" aria-pressed="true"><b>All types</b><small>every type</small></button>
+          </div>
+          <div class="overview-core" aria-live="polite">
+            <svg class="gear" id="overviewGear" viewBox="-50 -50 100 100" aria-hidden="true"></svg>
+            <div class="core-read"><span class="voice" id="overviewVoice">ALL TYPES</span><span class="cnt" id="overviewCount">37</span><span class="cap">types shown</span></div>
+          </div>
+          <div class="overview-readout" id="overviewReadout"></div>
+        </div>
+        <div class="overview-board" id="overviewBoard"></div>
+        <svg class="overview-fx" id="overviewFx" viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true"></svg>
+      </div>
+      <p class="note">The emptiest columns are real: mean tree height on AltiBench, and widths at street level.</p>
+
+      <h3 class="sub-claim" id="composites">Four types no prompt has seen</h3>
+      <p class="sublead">We drew 379 test questions of four new composite types with the reference layers and margins of
+        AltiBench. No prompt, note or example covers them. HeightProg answers <b id="ntAll"></b> on predicted maps and writes
+        the defined program for <b id="ntDef"></b>.</p>
+      <div class="composites" id="compositesGrid"></div>
+      <p class="note">Tree questions are the weakest: most tree-volume programs take the mean tree height without the cover.</p>
+    </div>
+  </div>
+</section>
+
+<section id="limits">
+  <div class="container chap">
+    <aside class="chap-side"><span class="chap-no">07</span><span class="kicker">Limits</span></aside>
+    <div class="chap-main reveal">
+      <h2 class="claim">What a single camera cannot tell</h2>
+      <ul class="limits">
+        <li>The 30 m elevation model is coarse: slope order on AltiBench reaches 67.7%, against 89.7% on reference maps.</li>
+        <li>The height sensor returns 73% of the reference tree height at the median, and many tree-height programs compute
+          another quantity: mean tree height scores 19.3%.</li>
+        <li>Fine-tuning does not carry over: the fine-tuned Geo3DVQA model, reproduced, scores 55.6% there and 27.8% on AltiBench.</li>
+      </ul>
+      <div class="two" style="margin-top:22px">
+        <div class="card"><span class="lbl">Cost on one RTX 3090</span><table class="costs" id="costTable"></table></div>
+        <div class="card"><span class="lbl">Protocol</span><p class="card-text">Every rule and setting was chosen on development
+          splits that share no tile with the test sets.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="bibtex" class="alt">
+  <div class="container chap">
+    <aside class="chap-side"><span class="chap-no">&gt;&gt;</span><span class="kicker">BibTeX</span></aside>
+    <div class="chap-main">
+      <div class="bib">
+        <button type="button" id="copyBib">Copy</button>
+<pre id="bibText">@article{heightprog2026,
+  title  = {HeightProg: Typed Programs over Frozen Sensors for Metric 3D
+            Question Answering on Aerial Images},
+  author = {Jiang, Yuhang and Deng, Guohui and Hu, Zhongwen and Wang, Nan and Ma, Jian},
+  journal = {arXiv preprint arXiv:2611.38730},
+  year   = {2026}
+}</pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="container">
+
+    <svg class="foot-orn" id="footOrn" viewBox="0 0 220 56" aria-hidden="true">
+      <path class="g" d="M34 50.5h152" />
+      <g transform="translate(0 50) skewX(-12) translate(0 -50)">
+        <rect class="b" style="--i:0" x="50" y="38" width="12" height="12" />
+        <rect class="b" style="--i:1" x="68" y="28" width="12" height="22" />
+        <rect class="b" style="--i:2" x="86" y="34" width="12" height="16" />
+        <rect class="b r" style="--i:3" x="104" y="14" width="12" height="36" />
+        <rect class="b" style="--i:4" x="122" y="25" width="12" height="25" />
+        <rect class="b" style="--i:5" x="140" y="20" width="12" height="30" />
+        <rect class="b" style="--i:6" x="158" y="36" width="12" height="14" />
+        <path class="pick" d="M104 3h12l-6 7z" />
+      </g>
+    </svg>
+    HeightProg &middot; 2026 &middot; Yuhang Jiang, Guohui Deng et al.
+  </div>
+</footer>
+
+<div class="tip" id="tip" role="tooltip"></div>
+<script src="static/data/data.js"></script>
+<script src="static/data/exhibit.js"></script>
+<script src="static/js/app.js"></script>
+<script src="static/data/twin.js"></script>
+<script src="static/js/twin.js"></script>
+</body>
+</html>
