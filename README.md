@@ -34,6 +34,7 @@ This repository holds the method, the generator and scorer of AltiBench, and one
 - [Data](#data)
 - [Reproducing the results](#reproducing-the-results)
 - [Rebuilding AltiBench](#rebuilding-altibench)
+- [Baselines](#baselines)
 - [Citation](#citation)
 - [License](#license)
 - [Acknowledgements](#acknowledgements)
@@ -175,6 +176,83 @@ scripts/build_altibench_fr.sh
 
 The Swiss build needs the swissTLM3D layers (`altibench/ch/download_tlm.sh`, then `python -m altibench.ch.extract_tlm`);
 the French class mapping is in [altibench/fr/CLASS_MAP.md](altibench/fr/CLASS_MAP.md).
+
+## Baselines
+
+This branch adds the vision-language baselines of the paper in `baselines/vlm/`: image-only VLMs (open weights with
+vLLM, the other models through their providers' APIs), the remote sensing VLMs EarthDial and GeoChat, SpaceThinker,
+and models that read HeightProg's measurements. They use the data loading and scorers of the main branch. Each runner
+writes the per-question outputs to `$HEIGHTPROG_OUT/vlm/` and prints the reported numbers at the end. Every baseline
+answer on AltiBench goes through the same normalisation before the scorer (`baselines/vlm/answer_extraction.py`,
+`baselines/vlm/option_letters.py`), Geo3DVQA answers through the same answer extraction, and
+`baselines/vlm/summary.py` prints the accuracy.
+
+### Installation
+
+| Environment | Runs | Versions |
+|---|---|---|
+| main (`heightprog`) | measurement text, height maps, scoring | as above |
+| writer (`heightprog-writer`) | Qwen3-4B reading the measurements | as above |
+| `heightprog-vlm`, Python 3.10 | Qwen2.5-VL-7B and the API client | vLLM 0.7.3, transformers 4.49.0, torch 2.5.1 (`baselines/vlm/requirements-vlm.txt`) |
+| `heightprog-vlm3`, Python 3.11 | Qwen3-VL-8B | vLLM 0.11.0, transformers 4.57.6, torch 2.8.0 (`baselines/vlm/requirements-vlm3.txt`) |
+| GeoChat, EarthDial, SpaceThinker | remote sensing and spatial VLMs | torch 2.0.1 / 2.1.2 / 2.4.1 with the pins of `baselines/vlm/rs_vlms/setup.sh` |
+
+```bash
+conda create -n heightprog-vlm python=3.10 -y
+conda activate heightprog-vlm
+pip install -r baselines/vlm/requirements-vlm.txt
+
+python3.11 -m venv heightprog-vlm3 && heightprog-vlm3/bin/pip install -r baselines/vlm/requirements-vlm3.txt
+
+bash baselines/vlm/rs_vlms/setup.sh    # GeoChat and EarthDial code and weights at fixed revisions, and three environments, in $RS_VLM_HOME
+```
+
+On top of the variables of the main branch, the runners read:
+
+```bash
+export HEIGHTPROG_VLM_PYTHON=$(conda run -n heightprog-vlm which python)
+export HEIGHTPROG_VLM3_PYTHON=$PWD/heightprog-vlm3/bin/python
+export RS_VLM_HOME=$PWD/rs_vlms                 # baselines/vlm/rs_vlms/setup.sh
+export VLM_MODEL=...                            # optional: other weights for a local runner (default: as in the runner)
+export SILICONFLOW_API_KEY=... DASHSCOPE_API_KEY=... OPENROUTER_API_KEY=... OPENAI_API_KEY=...
+```
+
+API keys are read from these variables only. Model identifiers, decoding settings, token limits, reasoning settings
+and pinned providers are written in each runner as they were run.
+
+### Reproducing the baselines
+
+Run the perception, GLO-30, Geo3DVQA and street-level steps of the main branch first; runners that read measurements
+build the measurement text once (`baselines/vlm/measurements_text.py`). With HeightProg's own outputs in place
+(`scripts/eval_altibench.sh`), the AltiBench runners also print HeightProg minus the baseline.
+
+| Model, input | AltiBench | Geo3DVQA | SpatialRGPT-Bench | Runner |
+|---|---|---|---|---|
+| Qwen2.5-VL-7B, image | 26.8 / 29.0 / 27.9 | 25.1 | 72.2 / 29.5 / 49.9 | `baselines/vlm/run_qwen2.5-vl-7b_image.sh` |
+| Qwen3-VL-8B, image | 31.4 / 28.9 / 30.2 | 25.2 | 84.8 / 44.4 / 63.7 | `baselines/vlm/run_qwen3-vl-8b_image.sh` |
+| Qwen3-VL-32B, image | 39.0 / 36.2 / 37.7 | | | `baselines/vlm/run_qwen3-vl-32b_image.sh` |
+| Qwen3.6-27B, image | 42.9 / 40.8 / 41.8 | 41.3 | 90.9 / 46.1 / 67.5 | `baselines/vlm/run_qwen3.6-27b_image.sh` |
+| Qwen3.6-35B-A3B, image | 42.8 / 39.7 / 41.3 | 41.0 | | `baselines/vlm/run_qwen3.6-35b-a3b_image.sh` |
+| GLM-4.5V, image | 38.2 / 36.5 / 37.4 | | | `baselines/vlm/run_glm-4.5v_image.sh` |
+| GLM-5.3-Flash, image | 41.3 / 42.0 / 41.6 | | | `baselines/vlm/run_glm-5.3-flash_image.sh` |
+| Gemma 4 26B-A4B, image | 42.4 / 39.5 / 41.0 | | | `baselines/vlm/run_gemma-4-26b-a4b_image.sh` |
+| Gemma 4 31B, image | 44.9 / 45.2 / 45.1 | | | `baselines/vlm/run_gemma-4-31b_image.sh` |
+| Nemotron 3.5 Super VL, image | 39.9 / 40.1 / 40.0 | | | `baselines/vlm/run_nemotron-3.5-super-vl_image.sh` |
+| Qwen3.7-Plus, image | 49.0 / 46.6 / 47.8 | | | `baselines/vlm/run_qwen3.7-plus_image.sh` |
+| Gemini 3.8 Flash, image | 62.6 / 61.5 / 62.1 | | | `baselines/vlm/run_gemini-3.8-flash_image.sh` |
+| GPT-6.1 Terra, image | 60.3 / 60.1 / 60.2 | 56.6 | 90.9 / 47.0 / 68.0 | `baselines/vlm/run_gpt-6.1-terra_image.sh` |
+| EarthDial, image | 20.2 / 17.7 / 19.0 | | | `baselines/vlm/run_earthdial_image.sh` |
+| GeoChat, image | 12.1 / 13.0 / 12.6 | | | `baselines/vlm/run_geochat_image.sh` |
+| SpaceThinker, image | 21.0 / 24.2 / 22.6 | | | `baselines/vlm/run_spacethinker_image.sh` |
+| Qwen3-4B, measurements as text | 61.0 / 64.4 / 62.7 | | | `baselines/vlm/run_qwen3-4b_measurements.sh` |
+| Qwen2.5-VL-7B + measurements | 66.1 / 66.6 / 66.4 | | | `baselines/vlm/run_qwen2.5-vl-7b_measurements.sh` |
+| Qwen3-VL-8B + measurements | 55.2 / 59.5 / 57.3 | | 87.0 / 70.3 / 78.3 | `baselines/vlm/run_qwen3-vl-8b_measurements.sh` |
+| GPT-6.1 Terra + heights only | 61.6 / 65.2 / 63.3 | | | `baselines/vlm/run_gpt-6.1-terra_heights.sh` |
+| GPT-6.1 Terra + height maps as images | 61.2 / 65.9 / 63.4 | | | `baselines/vlm/run_gpt-6.1-terra_height_maps.sh` |
+| GPT-6.1 Terra + measurements | 72.8 / 75.7 / 74.2 | | 93.6 / 71.8 / 82.2 | `baselines/vlm/run_gpt-6.1-terra_measurements.sh` |
+
+AltiBench columns are CH / FR / pooled, SpatialRGPT-Bench columns qualitative / quantitative / all. The token table of
+the API runs comes from `baselines/vlm/token_table.sh` after the API runners.
 
 ## Citation
 

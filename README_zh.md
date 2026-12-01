@@ -30,6 +30,7 @@ HeightProg 不经训练回答航拍影像的米制三维问题。两个冻结的
 - [数据](#数据)
 - [复现结果](#复现结果)
 - [重建 AltiBench](#重建-altibench)
+- [基线](#基线)
 - [引用](#引用)
 - [许可](#许可)
 - [致谢](#致谢)
@@ -164,6 +165,73 @@ scripts/build_altibench_fr.sh
 ```
 
 瑞士部分需要 swissTLM3D 图层（先运行 `altibench/ch/download_tlm.sh`，再运行 `python -m altibench.ch.extract_tlm`）；法国的类别对应见 [altibench/fr/CLASS_MAP.md](altibench/fr/CLASS_MAP.md)。
+
+## 基线
+
+本分支在 `baselines/vlm/` 中加入论文的视觉语言模型基线：只看图的 VLM（开源权重用 vLLM，其余模型走各自服务商的 API）、遥感 VLM EarthDial 与 GeoChat、SpaceThinker，以及读取 HeightProg 测量值的模型。它们使用 main 分支的数据读取与评分器。每个运行脚本把逐题输出写到 `$HEIGHTPROG_OUT/vlm/`，最后打印论文中的数字。AltiBench 上所有基线的答案在评分前经过同一套归一化（`baselines/vlm/answer_extraction.py`、`baselines/vlm/option_letters.py`），Geo3DVQA 的答案经过同一套答案抽取，准确率由 `baselines/vlm/summary.py` 打印。
+
+### 安装
+
+| 环境 | 运行 | 版本 |
+|---|---|---|
+| 主环境（`heightprog`） | 测量文本、高度图、评分 | 同上 |
+| 写手环境（`heightprog-writer`） | 读测量值的 Qwen3-4B | 同上 |
+| `heightprog-vlm`，Python 3.10 | Qwen2.5-VL-7B 与 API 客户端 | vLLM 0.7.3、transformers 4.49.0、torch 2.5.1（`baselines/vlm/requirements-vlm.txt`） |
+| `heightprog-vlm3`，Python 3.11 | Qwen3-VL-8B | vLLM 0.11.0、transformers 4.57.6、torch 2.8.0（`baselines/vlm/requirements-vlm3.txt`） |
+| GeoChat、EarthDial、SpaceThinker | 遥感与空间 VLM | torch 2.0.1 / 2.1.2 / 2.4.1，其余版本见 `baselines/vlm/rs_vlms/setup.sh` |
+
+```bash
+conda create -n heightprog-vlm python=3.10 -y
+conda activate heightprog-vlm
+pip install -r baselines/vlm/requirements-vlm.txt
+
+python3.11 -m venv heightprog-vlm3 && heightprog-vlm3/bin/pip install -r baselines/vlm/requirements-vlm3.txt
+
+bash baselines/vlm/rs_vlms/setup.sh    # 在 $RS_VLM_HOME 下装好 GeoChat 与 EarthDial 的代码和权重（固定到运行时的版本）以及三个环境
+```
+
+在 main 分支的环境变量之外，运行脚本还读取：
+
+```bash
+export HEIGHTPROG_VLM_PYTHON=$(conda run -n heightprog-vlm which python)
+export HEIGHTPROG_VLM3_PYTHON=$PWD/heightprog-vlm3/bin/python
+export RS_VLM_HOME=$PWD/rs_vlms                 # baselines/vlm/rs_vlms/setup.sh
+export VLM_MODEL=...                            # 可选：本地模型换用其他权重（默认见各运行脚本）
+export SILICONFLOW_API_KEY=... DASHSCOPE_API_KEY=... OPENROUTER_API_KEY=... OPENAI_API_KEY=...
+```
+
+API 密钥只从这些环境变量读取。模型名称、解码设置、输出上限、推理设置与锁定的服务商都按实际运行写在各个脚本里。
+
+### 复现基线
+
+先运行 main 分支的感知、GLO-30、Geo3DVQA 与街景步骤；读测量值的脚本会先生成一次测量文本（`baselines/vlm/measurements_text.py`）。若 HeightProg 自身的输出已存在（`scripts/eval_altibench.sh`），AltiBench 脚本还会打印 HeightProg 减去该基线的配对差。
+
+| 模型与输入 | AltiBench | Geo3DVQA | SpatialRGPT-Bench | 运行脚本 |
+|---|---|---|---|---|
+| Qwen2.5-VL-7B，只看图 | 26.8 / 29.0 / 27.9 | 25.1 | 72.2 / 29.5 / 49.9 | `baselines/vlm/run_qwen2.5-vl-7b_image.sh` |
+| Qwen3-VL-8B，只看图 | 31.4 / 28.9 / 30.2 | 25.2 | 84.8 / 44.4 / 63.7 | `baselines/vlm/run_qwen3-vl-8b_image.sh` |
+| Qwen3-VL-32B，只看图 | 39.0 / 36.2 / 37.7 | | | `baselines/vlm/run_qwen3-vl-32b_image.sh` |
+| Qwen3.6-27B，只看图 | 42.9 / 40.8 / 41.8 | 41.3 | 90.9 / 46.1 / 67.5 | `baselines/vlm/run_qwen3.6-27b_image.sh` |
+| Qwen3.6-35B-A3B，只看图 | 42.8 / 39.7 / 41.3 | 41.0 | | `baselines/vlm/run_qwen3.6-35b-a3b_image.sh` |
+| GLM-4.5V，只看图 | 38.2 / 36.5 / 37.4 | | | `baselines/vlm/run_glm-4.5v_image.sh` |
+| GLM-5.3-Flash，只看图 | 41.3 / 42.0 / 41.6 | | | `baselines/vlm/run_glm-5.3-flash_image.sh` |
+| Gemma 4 26B-A4B，只看图 | 42.4 / 39.5 / 41.0 | | | `baselines/vlm/run_gemma-4-26b-a4b_image.sh` |
+| Gemma 4 31B，只看图 | 44.9 / 45.2 / 45.1 | | | `baselines/vlm/run_gemma-4-31b_image.sh` |
+| Nemotron 3.5 Super VL，只看图 | 39.9 / 40.1 / 40.0 | | | `baselines/vlm/run_nemotron-3.5-super-vl_image.sh` |
+| Qwen3.7-Plus，只看图 | 49.0 / 46.6 / 47.8 | | | `baselines/vlm/run_qwen3.7-plus_image.sh` |
+| Gemini 3.8 Flash，只看图 | 62.6 / 61.5 / 62.1 | | | `baselines/vlm/run_gemini-3.8-flash_image.sh` |
+| GPT-6.1 Terra，只看图 | 60.3 / 60.1 / 60.2 | 56.6 | 90.9 / 47.0 / 68.0 | `baselines/vlm/run_gpt-6.1-terra_image.sh` |
+| EarthDial，只看图 | 20.2 / 17.7 / 19.0 | | | `baselines/vlm/run_earthdial_image.sh` |
+| GeoChat，只看图 | 12.1 / 13.0 / 12.6 | | | `baselines/vlm/run_geochat_image.sh` |
+| SpaceThinker，只看图 | 21.0 / 24.2 / 22.6 | | | `baselines/vlm/run_spacethinker_image.sh` |
+| Qwen3-4B，只读测量文本 | 61.0 / 64.4 / 62.7 | | | `baselines/vlm/run_qwen3-4b_measurements.sh` |
+| Qwen2.5-VL-7B + 测量值 | 66.1 / 66.6 / 66.4 | | | `baselines/vlm/run_qwen2.5-vl-7b_measurements.sh` |
+| Qwen3-VL-8B + 测量值 | 55.2 / 59.5 / 57.3 | | 87.0 / 70.3 / 78.3 | `baselines/vlm/run_qwen3-vl-8b_measurements.sh` |
+| GPT-6.1 Terra + 只给高度 | 61.6 / 65.2 / 63.3 | | | `baselines/vlm/run_gpt-6.1-terra_heights.sh` |
+| GPT-6.1 Terra + 高度图（图像） | 61.2 / 65.9 / 63.4 | | | `baselines/vlm/run_gpt-6.1-terra_height_maps.sh` |
+| GPT-6.1 Terra + 测量值 | 72.8 / 75.7 / 74.2 | | 93.6 / 71.8 / 82.2 | `baselines/vlm/run_gpt-6.1-terra_measurements.sh` |
+
+AltiBench 一列依次为 CH / FR / 合并，SpatialRGPT-Bench 一列依次为定性 / 定量 / 全部。API 运行的 token 表在 API 脚本跑完后由 `baselines/vlm/token_table.sh` 给出。
 
 ## 引用
 
