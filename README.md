@@ -34,6 +34,7 @@ This repository holds the method, the generator and scorer of AltiBench, and one
 - [Data](#data)
 - [Reproducing the results](#reproducing-the-results)
 - [Rebuilding AltiBench](#rebuilding-altibench)
+- [Baselines](#baselines)
 - [Citation](#citation)
 - [License](#license)
 - [Acknowledgements](#acknowledgements)
@@ -175,6 +176,39 @@ scripts/build_altibench_fr.sh
 
 The Swiss build needs the swissTLM3D layers (`altibench/ch/download_tlm.sh`, then `python -m altibench.ch.extract_tlm`);
 the French class mapping is in [altibench/fr/CLASS_MAP.md](altibench/fr/CLASS_MAP.md).
+
+## Baselines
+
+This branch adds the visual-program baselines of the paper in `baselines/visual_programs/`: VisProg-style step lists
+and ViperGPT-style free Python over HeightProg's sensors. They use the same writer, question text, metric notes,
+repair rounds, layers and functions as HeightProg and change only the program form; neither form is type-checked
+before execution. Each runner writes the programs and executions to `$HEIGHTPROG_OUT/visual_programs/` and prints the
+reported numbers at the end.
+
+### Installation
+
+No further packages: generation runs in the writer environment (Qwen3-4B with vLLM, loaded from
+`Qwen/Qwen3-4B-Instruct-2507`), execution and scoring in the main environment, and the DeepSeek-V4.1-Flash runs call
+its API through `heightprog/writer_api.py` with the key in `DEEPSEEK_API_KEY`. The sandbox of the free Python stops a
+program after 20 s with `SIGALRM`, so execution needs Linux or macOS.
+
+### Reproducing the baselines
+
+Run the perception, GLO-30, Geo3DVQA and street-level steps of the main branch first. With HeightProg's own outputs in
+place, the runners also print HeightProg minus the baseline.
+
+| Writer, program form | AltiBench | Geo3DVQA | SpatialRGPT-Bench | Runner |
+|---|---|---|---|---|
+| Qwen3-4B, VisProg-style | 58.7 / 60.0 / 59.4 | 43.1 | | `baselines/visual_programs/run_qwen3-4b_visprog.sh` |
+| Qwen3-4B, ViperGPT-style | 55.8 / 56.6 / 56.2 | 76.7 | 88.9 / 72.7 / 80.5 | `baselines/visual_programs/run_qwen3-4b_vipergpt.sh` |
+| DeepSeek-V4.1-Flash, VisProg-style | 67.6 / 69.1 / 68.3 | | | `baselines/visual_programs/run_deepseek-v4.1-flash_visprog.sh` |
+| DeepSeek-V4.1-Flash, ViperGPT-style | 74.4 / 76.1 / 75.3 | | | `baselines/visual_programs/run_deepseek-v4.1-flash_vipergpt.sh` |
+
+AltiBench columns are CH / FR / pooled, Geo3DVQA the ten program categories, SpatialRGPT-Bench qualitative /
+quantitative / all. The comparison of program forms (share of programs that run and that give the reference
+program's answer, paired differences, output tokens per question) comes from
+`baselines/visual_programs/program_forms.sh` after the four AltiBench runs, `scripts/ablation_type_given.sh` and the
+DeepSeek-V4.1-Flash writer of `scripts/ablation_writers.sh all`.
 
 ## Citation
 

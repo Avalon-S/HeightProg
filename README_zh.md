@@ -30,6 +30,7 @@ HeightProg 不经训练回答航拍影像的米制三维问题。两个冻结的
 - [数据](#数据)
 - [复现结果](#复现结果)
 - [重建 AltiBench](#重建-altibench)
+- [基线](#基线)
 - [引用](#引用)
 - [许可](#许可)
 - [致谢](#致谢)
@@ -164,6 +165,27 @@ scripts/build_altibench_fr.sh
 ```
 
 瑞士部分需要 swissTLM3D 图层（先运行 `altibench/ch/download_tlm.sh`，再运行 `python -m altibench.ch.extract_tlm`）；法国的类别对应见 [altibench/fr/CLASS_MAP.md](altibench/fr/CLASS_MAP.md)。
+
+## 基线
+
+本分支在 `baselines/visual_programs/` 中加入论文的视觉编程基线：基于 HeightProg 传感器的 VisProg 式步骤表与 ViperGPT 式自由 Python。它们与 HeightProg 使用相同的写手、题目文本、度量说明、修复轮次、图层与函数，只改变程序形式；两种形式执行前都不做类型检查。每个运行脚本把程序与执行结果写到 `$HEIGHTPROG_OUT/visual_programs/`，最后打印论文中的数字。
+
+### 安装
+
+不需要额外的包：生成在写手环境中运行（vLLM 上的 Qwen3-4B，从 `Qwen/Qwen3-4B-Instruct-2507` 加载），执行与评分在主环境中运行；DeepSeek-V4.1-Flash 通过 `heightprog/writer_api.py` 调用其 API，密钥放在 `DEEPSEEK_API_KEY`。自由 Python 的沙箱用 `SIGALRM` 在 20 秒后中止程序，因此执行需要 Linux 或 macOS。
+
+### 复现基线
+
+先运行 main 分支的感知、GLO-30、Geo3DVQA 与街景步骤。若 HeightProg 自身的输出已存在，运行脚本还会打印 HeightProg 减去该基线的配对差。
+
+| 写手与程序形式 | AltiBench | Geo3DVQA | SpatialRGPT-Bench | 运行脚本 |
+|---|---|---|---|---|
+| Qwen3-4B，VisProg 式 | 58.7 / 60.0 / 59.4 | 43.1 | | `baselines/visual_programs/run_qwen3-4b_visprog.sh` |
+| Qwen3-4B，ViperGPT 式 | 55.8 / 56.6 / 56.2 | 76.7 | 88.9 / 72.7 / 80.5 | `baselines/visual_programs/run_qwen3-4b_vipergpt.sh` |
+| DeepSeek-V4.1-Flash，VisProg 式 | 67.6 / 69.1 / 68.3 | | | `baselines/visual_programs/run_deepseek-v4.1-flash_visprog.sh` |
+| DeepSeek-V4.1-Flash，ViperGPT 式 | 74.4 / 76.1 / 75.3 | | | `baselines/visual_programs/run_deepseek-v4.1-flash_vipergpt.sh` |
+
+AltiBench 一列依次为 CH / FR / 合并，Geo3DVQA 为十个程序类别，SpatialRGPT-Bench 依次为定性 / 定量 / 全部。程序形式的比较（能运行的程序比例、与参考程序同答的比例、配对差、每题输出 token）在四个 AltiBench 运行、`scripts/ablation_type_given.sh` 与 `scripts/ablation_writers.sh all` 中的 DeepSeek-V4.1-Flash 写手之后，由 `baselines/visual_programs/program_forms.sh` 给出。
 
 ## 引用
 
